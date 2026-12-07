@@ -1,8 +1,8 @@
-# 工作流
+# 工作流（仅供参考，GPT 可改）
 
-- Router：只按需加载最小 skill 组合，顺序是引擎基础 → 学科概念 → 类型模板 → 工作流；不要一次全读 79 个。
-- Godot 不限版本：用最新稳定版，写代码前先看 `project.godot` 的 `config/features`，确认实际版本再写对应 API，不用还没正式发布的 API。
-- 原型：`prototype-fast`，BRIEF.md 里写 QUESTION / CORE VERB / KEEP IF / KILL IF / TIMEBOX，灰盒，调试 HUD，找没玩过的人试玩。
+- 协作分工：GPT 总设计、拆任务、核心逻辑、审代码；Antigravity 唯一动手写代码、跑游戏、唯一能合 main；Muse 管仓库任务单、美术提示词、预告视频和上架资料。
+- 开发环境、引擎、语言、技术栈完全由 GPT 决定，不预设。写代码前先确认实际版本再写对应 API，不用还没正式发布的 API。
+- 原型：先写 BRIEF.md，写 QUESTION / CORE VERB / KEEP IF / KILL IF / TIMEBOX，灰盒，调试 HUD，找没玩过的人试玩。
 - 肉鸽：roguelite，跑局状态和永久解锁分两个存档；一个 run 一个种子，按系统派生子种子。
-- 美术：`create-game-assets`，先锁技术框、定 1 张主视觉样板再批量做，每张记来源和授权，Steam AI 申报用。
-- 上架：`steam-publish`，商店页和构建并行，Coming Soon 公开后才计时，构建审核只做一次。
+- 美术：先锁技术框、定 1 张主视觉样板再批量做，每张记来源和授权，上架 AI 申报用。
+- 上架：商店页和构建并行，Coming Soon 公开后才计时，构建审核只做一次。
