@@ -1,0 +1,188 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/dock_view.gd" id="2_dock"]
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_main")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.1, 0.12, 1)
+
+[node name="MarginContainer" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="RootVBox" type="VBoxContainer" parent="MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TopBar" type="HBoxContainer" parent="MarginContainer/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="MarginContainer/RootVBox/TopBar"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "《退潮拆船场》灰盒原型"
+
+[node name="LiftBadge" type="Label" parent="MarginContainer/RootVBox/TopBar"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "本潮可起吊 1 次"
+
+[node name="CutsBadge" type="Label" parent="MarginContainer/RootVBox/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "剩余刀数：3 / 3"
+
+[node name="OrderCopperBtn" type="Button" parent="MarginContainer/RootVBox/TopBar"]
+layout_mode = 2
+toggle_mode = true
+text = "接单：整板订单 (+70)"
+
+[node name="OrderPorcelainBtn" type="Button" parent="MarginContainer/RootVBox/TopBar"]
+layout_mode = 2
+toggle_mode = true
+text = "接单：整套瓷器 (+84)"
+
+[node name="ResetBtn" type="Button" parent="MarginContainer/RootVBox/TopBar"]
+layout_mode = 2
+text = "重开本潮 (R)"
+
+[node name="SwapResetBtn" type="Button" parent="MarginContainer/RootVBox/TopBar"]
+layout_mode = 2
+text = "换单重开"
+
+[node name="MainHBox" type="HBoxContainer" parent="MarginContainer/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="DockPanel" type="PanelContainer" parent="MarginContainer/RootVBox/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.25
+
+[node name="DockView" type="Control" parent="MarginContainer/RootVBox/MainHBox/DockPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_dock")
+
+[node name="RightPanel" type="VBoxContainer" parent="MarginContainer/RootVBox/MainHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.0
+theme_override_constants/separation = 10
+
+[node name="OrderBox" type="PanelContainer" parent="MarginContainer/RootVBox/MainHBox/RightPanel"]
+layout_mode = 2
+
+[node name="OrderDetailLabel" type="Label" parent="MarginContainer/RootVBox/MainHBox/RightPanel/OrderBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "订单信息"
+autowrap_mode = 2
+
+[node name="NetBox" type="VBoxContainer" parent="MarginContainer/RootVBox/MainHBox/RightPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NetTitle" type="Label" parent="MarginContainer/RootVBox/MainHBox/RightPanel/NetBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "1. 吊网横移（仅限第一刀前，每潮仅 1 网次）"
+
+[node name="NetButtons" type="HBoxContainer" parent="MarginContainer/RootVBox/MainHBox/RightPanel/NetBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NetLeftBtn" type="Button" parent="MarginContainer/RootVBox/MainHBox/RightPanel/NetBox/NetButtons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "← 左移 1 格"
+
+[node name="NetCenterBtn" type="Button" parent="MarginContainer/RootVBox/MainHBox/RightPanel/NetBox/NetButtons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "归位 (x=2..4)"
+
+[node name="NetRightBtn" type="Button" parent="MarginContainer/RootVBox/MainHBox/RightPanel/NetBox/NetButtons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "右移 1 格 →"
+
+[node name="NetStatusLabel" type="Label" parent="MarginContainer/RootVBox/MainHBox/RightPanel/NetBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "当前网位：x=2..4, y=5"
+
+[node name="CutBox" type="VBoxContainer" parent="MarginContainer/RootVBox/MainHBox/RightPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CutTitle" type="Label" parent="MarginContainer/RootVBox/MainHBox/RightPanel/CutBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "2. 选择接点剪开（也可直接点击船坞中的 [A][B][C]）"
+
+[node name="CutButtons" type="HBoxContainer" parent="MarginContainer/RootVBox/MainHBox/RightPanel/CutBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CutABtn" type="Button" parent="MarginContainer/RootVBox/MainHBox/RightPanel/CutBox/CutButtons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "剪 [A] 铜板顶挂点"
+
+[node name="CutBBtn" type="Button" parent="MarginContainer/RootVBox/MainHBox/RightPanel/CutBox/CutButtons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "剪 [B] 瓷盘左吊带"
+
+[node name="CutCBtn" type="Button" parent="MarginContainer/RootVBox/MainHBox/RightPanel/CutBox/CutButtons"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "剪 [C] 瓷盘右吊带"
+
+[node name="LogBox" type="PanelContainer" parent="MarginContainer/RootVBox/MainHBox/RightPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LogText" type="RichTextLabel" parent="MarginContainer/RootVBox/MainHBox/RightPanel/LogBox"]
+layout_mode = 2
+theme_override_font_sizes/normal_font_size = 13
+text = "过程记录"
+scroll_following = true
+
+[node name="InspectionBox" type="PanelContainer" parent="MarginContainer/RootVBox/MainHBox/RightPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="InspectionText" type="RichTextLabel" parent="MarginContainer/RootVBox/MainHBox/RightPanel/InspectionBox"]
+layout_mode = 2
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 14
+text = "验货单"
