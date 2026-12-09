@@ -7,6 +7,8 @@ const DockView = preload("res://scripts/dock_view.gd")
 var sim: ShipSim = ShipSim.new()
 var animating: bool = false
 var visual_items_override: Dictionary = {}
+var visual_net_hoisted: bool = false
+var visual_hoisted_item_id: String = ""
 
 @onready var dock_view: DockView = $MarginContainer/RootVBox/MainHBox/DockPanel/DockView
 @onready var lift_badge: Label = $MarginContainer/RootVBox/TopBar/LiftBadge
@@ -81,6 +83,8 @@ func _on_reset_pressed() -> void:
 	if animating:
 		return
 	visual_items_override.clear()
+	visual_net_hoisted = false
+	visual_hoisted_item_id = ""
 	sim.reset(sim.active_order_id)
 	_refresh_ui()
 
@@ -89,6 +93,8 @@ func _on_swap_reset_pressed() -> void:
 	if animating:
 		return
 	visual_items_override.clear()
+	visual_net_hoisted = false
+	visual_hoisted_item_id = ""
 	var next_order := (
 		ShipSim.ORDER_PORCELAIN
 		if sim.active_order_id == ShipSim.ORDER_COPPER
@@ -116,8 +122,10 @@ func _on_cut_requested(cut_id: String) -> void:
 	if animating or not sim.can_cut(cut_id):
 		return
 
-	# Snapshot items before cut so we can animate row-by-row settlement cleanly.
+	# Snapshot items and net state before cut so we animate settlement with the cut-start net state.
 	var prev_items: Dictionary = _clone_items(sim.items)
+	var prev_net_hoisted: bool = sim.net_hoisted
+	var prev_hoisted_item_id: String = sim.hoisted_item_id
 	var result := sim.apply_cut(cut_id)
 	if not result.get("ok", false):
 		return
@@ -129,6 +137,8 @@ func _on_cut_requested(cut_id: String) -> void:
 
 	animating = true
 	visual_items_override = prev_items
+	visual_net_hoisted = prev_net_hoisted
+	visual_hoisted_item_id = prev_hoisted_item_id
 	_refresh_ui()
 
 	for frame in step_frames:
@@ -136,10 +146,21 @@ func _on_cut_requested(cut_id: String) -> void:
 		for item_id in positions:
 			visual_items_override[item_id]["cells"] = positions[item_id]
 			visual_items_override[item_id]["status"] = ShipSim.ItemStatus.FALLING
+		for item_id in frame.get("caught", []):
+			visual_items_override[item_id]["status"] = ShipSim.ItemStatus.HOISTED_INTACT
+			visual_items_override[item_id]["caught_cells"] = positions.get(item_id, visual_items_override[item_id]["cells"]).duplicate()
+			visual_net_hoisted = true
+			visual_hoisted_item_id = item_id
+		for item_id in frame.get("floored", []):
+			visual_items_override[item_id]["status"] = ShipSim.ItemStatus.DROPPED_DAMAGED
 		_refresh_dock()
+		_refresh_top_bar()
+		_refresh_controls()
 		await get_tree().create_timer(0.22).timeout
 
 	visual_items_override.clear()
+	visual_net_hoisted = sim.net_hoisted
+	visual_hoisted_item_id = sim.hoisted_item_id
 	animating = false
 	_refresh_ui()
 
@@ -152,13 +173,25 @@ func _refresh_ui() -> void:
 	_refresh_inspection()
 
 
+func _effective_net_hoisted() -> bool:
+	if not visual_items_override.is_empty():
+		return visual_net_hoisted
+	return sim.net_hoisted
+
+
+func _effective_hoisted_item_id() -> String:
+	if not visual_items_override.is_empty():
+		return visual_hoisted_item_id
+	return sim.hoisted_item_id
+
+
 func _refresh_dock() -> void:
 	var shown_items := visual_items_override if not visual_items_override.is_empty() else sim.items
 	dock_view.set_display_state({
 		"net_x": sim.net_x,
 		"net_locked": sim.net_locked,
-		"net_hoisted": sim.net_hoisted and visual_items_override.is_empty(),
-		"hoisted_item_id": sim.hoisted_item_id,
+		"net_hoisted": _effective_net_hoisted(),
+		"hoisted_item_id": _effective_hoisted_item_id(),
 		"cut_points": sim.cut_points,
 		"items": shown_items,
 		"animating": animating,
@@ -166,8 +199,8 @@ func _refresh_dock() -> void:
 
 
 func _refresh_top_bar() -> void:
-	if sim.net_hoisted:
-		var item_name := "整块铜板" if sim.hoisted_item_id == "copper" else "整套瓷器"
+	if _effective_net_hoisted():
+		var item_name := "整块铜板" if _effective_hoisted_item_id() == "copper" else "整套瓷器"
 		lift_badge.text = "本潮起吊 0/1 次（已起吊：%s）" % item_name
 		lift_badge.add_theme_color_override("font_color", Color(0.98, 0.78, 0.36))
 	else:
@@ -200,7 +233,7 @@ func _refresh_controls() -> void:
 	net_center_btn.disabled = (not can_move_net) or sim.net_x == ShipSim.DEFAULT_NET_X
 	net_right_btn.disabled = (not can_move_net) or sim.net_x >= ShipSim.GRID_COLS - ShipSim.NET_WIDTH
 
-	if sim.net_hoisted:
+	if _effective_net_hoisted():
 		net_status_label.text = "吊网已满并起吊离道，余货将直落坞底"
 	elif sim.net_locked:
 		net_status_label.text = "当前网位：x=%d..%d, y=%d（已开剪，三刀间锁定）" % [
@@ -288,41 +321,128 @@ func _save_screenshot(path: String) -> void:
 	img.save_png(path)
 
 
+func _click_cut_and_verify(
+	cut_id: String,
+	expect_net_hoisted_throughout: bool,
+	mid_item_id: String = "",
+	mid_row_y: int = -1,
+	mid_capture_path: String = ""
+) -> bool:
+	var btn_map := {
+		"A": cut_a_btn,
+		"B": cut_b_btn,
+		"C": cut_c_btn,
+	}
+	var btn: Button = btn_map[cut_id]
+	if btn.disabled:
+		push_error("Cut button %s is unexpectedly disabled" % cut_id)
+		return false
+
+	btn.pressed.emit()
+	var mid_captured := false
+	while animating:
+		if expect_net_hoisted_throughout and not dock_view.display_state.get("net_hoisted", false):
+			push_error("FAIL: Net reappeared during cut %s animation!" % cut_id)
+			return false
+		if not mid_captured and mid_capture_path != "" and mid_item_id != "":
+			var item_cells: Array = dock_view.display_state.get("items", {}).get(mid_item_id, {}).get("cells", [])
+			var max_y := -1
+			for c in item_cells:
+				max_y = maxi(max_y, c.y)
+			if max_y == mid_row_y:
+				mid_captured = true
+				await get_tree().process_frame
+				var img: Image = get_viewport().get_texture().get_image()
+				img.save_png(mid_capture_path)
+				continue
+		await get_tree().process_frame
+
+	if expect_net_hoisted_throughout and not dock_view.display_state.get("net_hoisted", false):
+		push_error("FAIL: Net not hoisted at end of cut %s!" % cut_id)
+		return false
+	if mid_capture_path != "" and not mid_captured:
+		push_error("FAIL: Did not observe %s at row y=%d during cut %s" % [mid_item_id, mid_row_y, cut_id])
+		return false
+	return true
+
+
 func _run_auto_capture(out_dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 
 	# 1. Initial state (Order 1: Copper Plate)
-	sim.reset(ShipSim.ORDER_COPPER)
-	_refresh_ui()
+	order_copper_btn.pressed.emit()
+	reset_btn.pressed.emit()
 	await _save_screenshot(out_dir.path_join("01_initial_state.png"))
 
-	# 2. Copper route: A -> B -> C under Order 1 (expected total = 100)
-	for cut_id in ["A", "B", "C"]:
-		sim.apply_cut(cut_id)
-	_refresh_ui()
+	# 2. Copper route via real UI button clicks: A -> B -> C under Order 1 (expected total = 100)
+	if not await _click_cut_and_verify("A", false):
+		get_tree().quit(1)
+		return
+	if not await _click_cut_and_verify("B", true):
+		get_tree().quit(1)
+		return
+	if not await _click_cut_and_verify(
+		"C",
+		true,
+		"porcelain",
+		ShipSim.NET_ROW,
+		out_dir.path_join("07_copper_route_cutC_passing_y5_no_net.png")
+	):
+		get_tree().quit(1)
+		return
+	for line in sim.event_log:
+		if line.contains("吊网仍空"):
+			push_error("FAIL: Log contains stale '吊网仍空' on ABC route: " + line)
+			get_tree().quit(1)
+			return
 	await _save_screenshot(out_dir.path_join("02_copper_route_ABC_order1.png"))
 
 	# 3. Switch to Order 2 on the same finished cut (expected total = 30, trajectory unchanged)
-	sim.set_order(ShipSim.ORDER_PORCELAIN)
-	_refresh_ui()
+	order_porcelain_btn.pressed.emit()
 	await _save_screenshot(out_dir.path_join("03_copper_route_ABC_order2_switched.png"))
 
-	# 4. Porcelain route frame 1: Cut B only (expected no drop, net empty)
-	sim.reset(ShipSim.ORDER_PORCELAIN)
-	sim.apply_cut("B")
-	_refresh_ui()
+	# 4. Porcelain route frame 1 via real UI button click: Cut B only (expected no drop, net empty)
+	reset_btn.pressed.emit()
+	if not await _click_cut_and_verify("B", false):
+		get_tree().quit(1)
+		return
 	await _save_screenshot(out_dir.path_join("04_porcelain_frame1_cutB_nodrop.png"))
 
-	# 5. Porcelain route complete: C -> A under Order 2 (expected total = 128)
-	sim.apply_cut("C")
-	sim.apply_cut("A")
-	_refresh_ui()
+	# 5. Porcelain route complete via real UI button clicks: C -> A under Order 2 (expected total = 128)
+	if not await _click_cut_and_verify("C", false):
+		get_tree().quit(1)
+		return
+	if not await _click_cut_and_verify(
+		"A",
+		true,
+		"copper",
+		ShipSim.NET_ROW,
+		out_dir.path_join("08_porcelain_route_cutA_passing_y5_no_net.png")
+	):
+		get_tree().quit(1)
+		return
 	await _save_screenshot(out_dir.path_join("05_porcelain_route_BCA_order2.png"))
 
 	# 6. Switch to Order 1 on same finished cut (expected total = 44)
-	sim.set_order(ShipSim.ORDER_COPPER)
-	_refresh_ui()
+	order_copper_btn.pressed.emit()
 	await _save_screenshot(out_dir.path_join("06_porcelain_route_BCA_order1_switched.png"))
+
+	# 7. Symmetric route A -> C -> B click verification (ensure C log omits stale net state)
+	reset_btn.pressed.emit()
+	if not await _click_cut_and_verify("A", false):
+		get_tree().quit(1)
+		return
+	if not await _click_cut_and_verify("C", true):
+		get_tree().quit(1)
+		return
+	if not await _click_cut_and_verify("B", true):
+		get_tree().quit(1)
+		return
+	for line in sim.event_log:
+		if line.contains("吊网仍空"):
+			push_error("FAIL: Log contains stale '吊网仍空' on ACB route: " + line)
+			get_tree().quit(1)
+			return
 
 	print("AUTO_CAPTURE_DONE:" + out_dir)
 	get_tree().quit(0)

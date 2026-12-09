@@ -40,6 +40,8 @@ func _test_copper_route(failures: Array[String]) -> void:
 	var r2: Dictionary = sim.apply_cut("B")
 	_assert(r2["step_frames"].is_empty(), "Cut B after A should not drop porcelain", failures)
 	_assert(sim.items["porcelain"]["status"] == ShipSimScript.ItemStatus.SUSPENDED, "Porcelain should still hang on C after B", failures)
+	_assert(not r2["summary"].contains("吊网仍空"), "Cut B after A must not log '吊网仍空'", failures)
+	_assert(r2["summary"].contains("右吊带 C 仍承托"), "Cut B log should mention right strap C holding", failures)
 
 	var r3: Dictionary = sim.apply_cut("C")
 	_assert(r3["ok"], "Cut C failed", failures)
@@ -50,6 +52,17 @@ func _test_copper_route(failures: Array[String]) -> void:
 	var rep_porc: Dictionary = sim.compute_inspection(ShipSimScript.ORDER_PORCELAIN)
 	_assert(rep_copper["total_coin"] == 100, "ABC + Copper Order expected 100, got %d" % rep_copper["total_coin"], failures)
 	_assert(rep_porc["total_coin"] == 30, "ABC + Porcelain Order expected 30, got %d" % rep_porc["total_coin"], failures)
+
+	# Symmetric route A -> C -> B: cut C after A must also omit '吊网仍空'
+	var sym = ShipSimScript.new()
+	sym.reset(ShipSimScript.ORDER_COPPER)
+	sym.apply_cut("A")
+	var sym_r2: Dictionary = sym.apply_cut("C")
+	_assert(sym_r2["step_frames"].is_empty(), "Cut C after A should not drop porcelain", failures)
+	_assert(not sym_r2["summary"].contains("吊网仍空"), "Cut C after A must not log '吊网仍空'", failures)
+	_assert(sym_r2["summary"].contains("左吊带 B 仍承托"), "Cut C log should mention left strap B holding", failures)
+	sym.apply_cut("B")
+	_assert(sym.compute_inspection(ShipSimScript.ORDER_COPPER)["total_coin"] == 100, "ACB + Copper Order expected 100", failures)
 
 
 func _test_porcelain_route(failures: Array[String]) -> void:

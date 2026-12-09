@@ -350,9 +350,9 @@ func _is_blocked_by_resting_item(moving_id: String, current_cells: Array) -> boo
 
 func _describe_no_drop(cut_id: String) -> String:
 	if cut_id == "B":
-		return "右吊带 C 仍承托瓷器托盘，没有货落下，吊网仍空。"
+		return "右吊带 C 仍承托瓷器托盘，没有货落下。"
 	if cut_id == "C":
-		return "左吊带 B 仍承托瓷器托盘，没有货落下，吊网仍空。"
+		return "左吊带 B 仍承托瓷器托盘，没有货落下。"
 	return "无货失去全部支撑，没有货落下。"
 
 
